@@ -258,7 +258,7 @@ export class TrelloClient {
     });
   }
 
-  async getLists(boardId?: string): Promise<TrelloList[]> {
+  async getLists(boardId?: string, filter?: string): Promise<TrelloList[]> {
     const effectiveBoardId = boardId || this.activeConfig.boardId || this.defaultBoardId;
     if (!effectiveBoardId) {
       throw new McpError(
@@ -267,7 +267,13 @@ export class TrelloClient {
       );
     }
     return this.handleRequest(async () => {
-      const response = await this.axiosInstance.get(`/boards/${effectiveBoardId}/lists`);
+      const params: Record<string, string> = {};
+      if (filter) {
+        params.filter = filter;
+      }
+      const response = await this.axiosInstance.get(`/boards/${effectiveBoardId}/lists`, {
+        params,
+      });
       return response.data;
     });
   }
@@ -378,6 +384,24 @@ export class TrelloClient {
     return this.handleRequest(async () => {
       const response = await this.axiosInstance.put(`/lists/${listId}/closed`, {
         value: true,
+      });
+      return response.data;
+    });
+  }
+
+  async unarchiveList(boardId: string | undefined, listId: string): Promise<TrelloList> {
+    return this.handleRequest(async () => {
+      const response = await this.axiosInstance.put(`/lists/${listId}/closed`, {
+        value: false,
+      });
+      return response.data;
+    });
+  }
+
+  async updateListPosition(listId: string, pos: number | string): Promise<TrelloList> {
+    return this.handleRequest(async () => {
+      const response = await this.axiosInstance.put(`/lists/${listId}`, {
+        pos,
       });
       return response.data;
     });

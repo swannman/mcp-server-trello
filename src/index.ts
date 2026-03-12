@@ -87,17 +87,21 @@ class TrelloServer {
       'get_lists',
       {
         title: 'Get Lists',
-        description: 'Retrieve all lists from the specified board',
+        description: 'Retrieve lists from the specified board. Use filter to include archived lists.',
         inputSchema: {
           boardId: z
             .string()
             .optional()
             .describe('ID of the Trello board (uses default if not provided)'),
+          filter: z
+            .enum(['open', 'closed', 'all'])
+            .optional()
+            .describe('Filter lists: "open" (default), "closed" (archived only), or "all"'),
         },
       },
-      async ({ boardId }) => {
+      async ({ boardId, filter }) => {
         try {
-          const lists = await this.trelloClient.getLists(boardId);
+          const lists = await this.trelloClient.getLists(boardId, filter);
           return {
             content: [{ type: 'text' as const, text: JSON.stringify(lists, null, 2) }],
           };
@@ -310,6 +314,60 @@ class TrelloServer {
       async ({ boardId, listId }) => {
         try {
           const list = await this.trelloClient.archiveList(boardId, listId);
+          return {
+            content: [{ type: 'text' as const, text: JSON.stringify(list, null, 2) }],
+          };
+        } catch (error) {
+          return this.handleError(error);
+        }
+      }
+    );
+
+    // Unarchive a list
+    this.server.registerTool(
+      'unarchive_list',
+      {
+        title: 'Unarchive List',
+        description: 'Restore an archived list on a specific board',
+        inputSchema: {
+          boardId: z
+            .string()
+            .optional()
+            .describe('ID of the Trello board (uses default if not provided)'),
+          listId: z.string().describe('ID of the list to unarchive'),
+        },
+      },
+      async ({ boardId, listId }) => {
+        try {
+          const list = await this.trelloClient.unarchiveList(boardId, listId);
+          return {
+            content: [{ type: 'text' as const, text: JSON.stringify(list, null, 2) }],
+          };
+        } catch (error) {
+          return this.handleError(error);
+        }
+      }
+    );
+
+    // Update list position
+    this.server.registerTool(
+      'update_list_position',
+      {
+        title: 'Update List Position',
+        description:
+          'Change the position of a list on a board. Use a number for absolute position, or "top" / "bottom" to move to the start or end.',
+        inputSchema: {
+          listId: z.string().describe('ID of the list to reposition'),
+          pos: z
+            .union([z.number(), z.enum(['top', 'bottom'])])
+            .describe(
+              'New position: a positive number for absolute ordering, or "top" / "bottom"'
+            ),
+        },
+      },
+      async ({ listId, pos }) => {
+        try {
+          const list = await this.trelloClient.updateListPosition(listId, pos);
           return {
             content: [{ type: 'text' as const, text: JSON.stringify(list, null, 2) }],
           };
